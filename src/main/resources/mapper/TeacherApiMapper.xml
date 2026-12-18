@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wdd.studentmanager.mapper.TeacherApiMapper">
+
+    <resultMap type="com.wdd.studentmanager.api.teacher.vo.TeacherVO" id="TeacherVOInfo">
+        <result column="id" property="id"/>
+        <result column="sn" property="sn"/>
+        <result column="username" property="username"/>
+        <result column="college_id" property="collegeId"/>
+        <result column="college_name" property="collegeName"/>
+        <result column="sex" property="sex"/>
+        <result column="mobile" property="mobile"/>
+        <result column="qq" property="qq"/>
+        <result column="title" property="title"/>
+        <result column="education" property="education"/>
+        <result column="head_clazz_id" property="headClazzId"/>
+        <result column="head_clazz_name" property="headClazzName"/>
+        <result column="photo" property="photo"/>
+    </resultMap>
+
+    <resultMap type="com.wdd.studentmanager.api.teacher.vo.TeacherCourseVO" id="TeacherCourseVOInfo">
+        <result column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="course_date" property="courseDate"/>
+        <result column="selected_num" property="selectedNum"/>
+        <result column="max_num" property="maxNum"/>
+        <result column="student_count" property="studentCount"/>
+    </resultMap>
+
+    <sql id="whereCondition">
+        <where>
+            <if test="name != null and name != ''">
+                and t.username LIKE concat('%', #{name}, '%')
+            </if>
+            <if test="collegeId != null">
+                and t.college_id = #{collegeId}
+            </if>
+            <if test="title != null and title != ''">
+                and t.title = #{title}
+            </if>
+            <if test="education != null and education != ''">
+                and t.education = #{education}
+            </if>
+        </where>
+    </sql>
+
+    <select id="queryPage" resultMap="TeacherVOInfo">
+        SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
+               hc.id AS head_clazz_id, hc.name AS head_clazz_name
+        FROM s_teacher t
+        LEFT JOIN s_college co ON co.id = t.college_id
+        LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
+        <include refid="whereCondition"/>
+        ORDER BY t.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT count(*)
+        FROM s_teacher t
+        <include refid="whereCondition"/>
+    </select>
+
+    <select id="listForExport" resultMap="TeacherVOInfo">
+        SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo
+        FROM s_teacher t
+        LEFT JOIN s_college co ON co.id = t.college_id
+        <include refid="whereCondition"/>
+        ORDER BY t.id DESC
+    </select>
+
+    <select id="selectCoursesByTeacherId" resultMap="TeacherCourseVOInfo">
+        SELECT c.id, c.name, c.course_date, c.selected_num, c.max_num,
+               (SELECT count(*) FROM s_selected_course sc WHERE sc.course_id = c.id) AS student_count
+        FROM s_course c
+        WHERE c.teacher_id = #{teacherId}
+        ORDER BY c.id
+    </select>
+
+    <select id="findVOById" resultMap="TeacherVOInfo">
+        SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
+               hc.id AS head_clazz_id, hc.name AS head_clazz_name
+        FROM s_teacher t
+        LEFT JOIN s_college co ON co.id = t.college_id
+        LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
+        WHERE t.id = #{id}
+    </select>
+
+    <select id="countCollegeById" resultType="int">
+        SELECT count(*) FROM s_college WHERE id = #{collegeId}
+    </select>
+
+    <select id="findCollegeIdByName" resultType="java.lang.Integer">
+        SELECT id FROM s_college WHERE name = #{name} LIMIT 1
+    </select>
+
+    <select id="findCollegeIdByTeacherId" resultType="java.lang.Integer">
+        SELECT college_id FROM s_teacher WHERE id = #{teacherId}
+    </select>
+
+    <select id="findCollegeIdByClazzId" resultType="java.lang.Integer">
+        SELECT college_id FROM s_clazz WHERE id = #{clazzId}
+    </select>
+
+    <select id="countBySn" resultType="int">
+        SELECT count(*) FROM s_teacher WHERE sn = #{sn}
+    </select>
+
+    <insert id="insertTeacher" parameterType="com.wdd.studentmanager.domain.Teacher"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO s_teacher(sn, username, password, college_id, sex, mobile, qq, title, education, photo)
+        VALUES(#{sn}, #{username}, #{password}, #{collegeId}, #{sex}, #{mobile}, #{qq}, #{title}, #{education}, #{photo})
+    </insert>
+
+    <update id="updateTeacher" parameterType="com.wdd.studentmanager.domain.Teacher">
+        UPDATE s_teacher
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="password != null">password = #{password},</if>
+            <if test="collegeId != 0">college_id = #{collegeId},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="mobile != null">mobile = #{mobile},</if>
+            <if test="qq != null">qq = #{qq},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="education != null">education = #{education},</if>
+            <if test="photo != null">photo = #{photo},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <select id="countCourseByTeacherId" resultType="int">
+        SELECT count(*) FROM s_course WHERE teacher_id = #{teacherId}
+    </select>
+
+    <delete id="deleteScoresByTeacherId">
+        DELETE FROM s_score
+        WHERE course_id IN (SELECT id FROM s_course WHERE teacher_id = #{teacherId})
+    </delete>
+
+    <delete id="deleteSelectedCourseByTeacherId">
+        DELETE FROM s_selected_course
+        WHERE course_id IN (SELECT id FROM s_course WHERE teacher_id = #{teacherId})
+    </delete>
+
+    <delete id="deleteAttendanceByTeacherId">
+        DELETE FROM s_attendance
+        WHERE course_id IN (SELECT id FROM s_course WHERE teacher_id = #{teacherId})
+    </delete>
+
+    <delete id="deleteCoursesByTeacherId">
+        DELETE FROM s_course WHERE teacher_id = #{teacherId}
+    </delete>
+
+    <delete id="deleteTeacherById">
+        DELETE FROM s_teacher WHERE id = #{id}
+    </delete>
+
+    <select id="findHeadClazzIdByTeacherId" resultType="java.lang.Integer">
+        SELECT id FROM s_clazz WHERE head_teacher_id = #{teacherId} LIMIT 1
+    </select>
+
+    <select id="findHeadTeacherIdByClazzId" resultType="java.lang.Integer">
+        SELECT head_teacher_id FROM s_clazz WHERE id = #{clazzId}
+    </select>
+
+    <update id="assignHeadTeacher">
+        UPDATE s_clazz SET head_teacher_id = #{teacherId} WHERE id = #{clazzId}
+    </update>
+
+    <update id="clearHeadTeacherByTeacherId">
+        UPDATE s_clazz SET head_teacher_id = NULL WHERE head_teacher_id = #{teacherId}
+    </update>
+
+</mapper>
