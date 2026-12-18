@@ -1,3 +1,7 @@
-*.js linguist-language=java
-*.css linguist-language=java
-*.html linguist-language=java
+# 第三方前端依赖库：标记为 vendored，不计入语言统计与代码量
+src/main/resources/static/easyui/** linguist-vendored
+src/main/resources/static/h-ui/** linguist-vendored
+src/main/resources/static/vendor/** linguist-vendored
+
+# 文档与图表不计入代码统计
+docs/** linguist-documentation
