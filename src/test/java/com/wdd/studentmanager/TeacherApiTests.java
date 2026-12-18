@@ -7,6 +7,7 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -61,6 +62,9 @@ class TeacherApiTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private SqlSessionTemplate sqlSessionTemplate;
 
     // ==================== 高级筛选 ====================
 
@@ -411,6 +415,109 @@ class TeacherApiTests {
         mockMvc.perform(multipart("/api/teachers/import")
                         .file(workbookFile(new String[]{"", "未登录" + suffix(), "软件学院", "男", "", "", "", ""})))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // ==================== 旧版校验 ====================
+
+    @Test
+    @DisplayName("旧版新增教师：学院不存在时返回失败并提示所属学院不存在")
+    void legacyAddTeacherRejectsMissingCollege() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String name = "旧版学院不存在" + suffix();
+
+        mockMvc.perform(multipart("/teacher/addTeacher")
+                        .param("username", name)
+                        .param("password", "123456")
+                        .param("sex", "男")
+                        .param("collegeId", "99999999")
+                        .param("title", "讲师")
+                        .param("education", "硕士")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("所属学院不存在"));
+
+        assertEquals(Integer.valueOf(0), jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_teacher WHERE username = ?", Integer.class, name), "校验失败的教师不应入库");
+    }
+
+    @Test
+    @DisplayName("旧版新增教师：职称不在字典内时被拒绝")
+    void legacyAddTeacherRejectsIllegalTitle() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String name = "旧版职称非法" + suffix();
+
+        mockMvc.perform(multipart("/teacher/addTeacher")
+                        .param("username", name)
+                        .param("password", "123456")
+                        .param("sex", "男")
+                        .param("collegeId", String.valueOf(firstCollegeId()))
+                        .param("title", "院士")
+                        .param("education", "博士")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("职称不合法"));
+
+        assertEquals(Integer.valueOf(0), jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_teacher WHERE username = ?", Integer.class, name), "校验失败的教师不应入库");
+    }
+
+    @Test
+    @DisplayName("旧版编辑教师：学院不存在时被拒绝且原学院不变")
+    void legacyEditTeacherRejectsMissingCollege() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int collegeId = firstCollegeId();
+        String name = "旧版编辑校验" + suffix();
+        int teacherId = createTeacher(admin, name, collegeId, "讲师", "硕士");
+
+        mockMvc.perform(multipart("/teacher/editTeacher")
+                        .param("id", String.valueOf(teacherId))
+                        .param("username", name)
+                        .param("sex", "男")
+                        .param("collegeId", "99999999")
+                        .param("title", "教授")
+                        .param("education", "博士")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("所属学院不存在"));
+
+        assertEquals(Integer.valueOf(collegeId), jdbcTemplate.queryForObject(
+                        "SELECT college_id FROM s_teacher WHERE id = ?", Integer.class, teacherId),
+                "学院校验失败时不应改写原记录");
+    }
+
+    // ==================== 详情课程数 ====================
+
+    @Test
+    @DisplayName("教师详情的授课课程数与 s_course 实际条数一致")
+    void detailCourseCountMatchesActualCourses() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        String name = "课程数教师" + suffix;
+        int teacherId = createTeacher(admin, name, firstCollegeId(), "副教授", "博士");
+
+        mockMvc.perform(get("/api/teachers/" + teacherId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.courseCount").value(0));
+
+        createCourse("课程数甲" + suffix, teacherId);
+        createCourse("课程数乙" + suffix, teacherId);
+        // JdbcTemplate 绕过 MyBatis，一级缓存里仍是造数据前的详情快照，需手动清一次
+        sqlSessionTemplate.clearCache();
+        Integer actual = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_course WHERE teacher_id = ?", Integer.class, teacherId);
+        assertEquals(Integer.valueOf(2), actual, "该教师应有 2 门授课课程");
+
+        mockMvc.perform(get("/api/teachers/" + teacherId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.courseCount").value(actual));
+
+        mockMvc.perform(get("/api/teachers").param("name", name).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].id").value(teacherId))
+                .andExpect(jsonPath("$.data.records[0].courseCount").value(actual));
     }
 
     // ==================== 工具方法 ====================
