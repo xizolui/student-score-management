@@ -1,0 +1,34 @@
+package com.wdd.studentmanager.mapper;
+
+import com.wdd.studentmanager.domain.Score;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * @Classname ScoreMapper
+ * @Description None
+ * @Date 2019/7/3 11:47
+ * @Created by WDD
+ */
+public interface ScoreMapper {
+    List<Score> queryList(Map<String, Object> paramMap);
+
+    Integer queryCount(Map<String, Object> paramMap);
+
+    int addScore(Score score);
+
+    Score isScore(Score score);
+
+    int editScore(Score score);
+
+    int deleteScore(Integer id);
+
+    List<Score> getAll(Score score);
+
+    /** 导入成绩时按学生姓名/课程名称查找 id，查不到返回 null */
+    Integer findStudentIdByName(@Param("username") String username);
+
+    Integer findCourseIdByName(@Param("name") String name);
+}
