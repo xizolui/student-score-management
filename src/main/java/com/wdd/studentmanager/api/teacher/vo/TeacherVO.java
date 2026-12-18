@@ -18,6 +18,7 @@ public class TeacherVO {
     private Integer headClazzId;
     private String headClazzName;
     private String photo;
+    private Integer courseCount;
 
     public Integer getId() {
         return id;
@@ -121,5 +122,13 @@ public class TeacherVO {
 
     public void setPhoto(String photo) {
         this.photo = photo;
+    }
+
+    public Integer getCourseCount() {
+        return courseCount;
+    }
+
+    public void setCourseCount(Integer courseCount) {
+        this.courseCount = courseCount;
     }
 }

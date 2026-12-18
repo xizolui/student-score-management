@@ -16,11 +16,13 @@
         <result column="education" property="education"/>
         <result column="head_clazz_name" property="headClazzName"/>
         <result column="photo" property="photo"/>
+        <result column="course_count" property="courseCount"/>
     </resultMap>
 
     <select id="queryList" resultMap="TeacherInfo" >
         <!-- 根据条件查询 教师的所有信息 -->
-        SELECT t.*, co.name AS college_name, hc.name AS head_clazz_name
+        SELECT t.*, co.name AS college_name, hc.name AS head_clazz_name,
+               (SELECT count(*) FROM s_course c WHERE c.teacher_id = t.id) AS course_count
         from s_teacher t
         LEFT JOIN s_college co ON co.id = t.college_id
         LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id

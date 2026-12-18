@@ -16,6 +16,7 @@
         <result column="head_clazz_id" property="headClazzId"/>
         <result column="head_clazz_name" property="headClazzName"/>
         <result column="photo" property="photo"/>
+        <result column="course_count" property="courseCount"/>
     </resultMap>
 
     <resultMap type="com.wdd.studentmanager.api.teacher.vo.TeacherCourseVO" id="TeacherCourseVOInfo">
@@ -47,7 +48,8 @@
     <select id="queryPage" resultMap="TeacherVOInfo">
         SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
                t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
-               hc.id AS head_clazz_id, hc.name AS head_clazz_name
+               hc.id AS head_clazz_id, hc.name AS head_clazz_name,
+               (SELECT count(*) FROM s_course c WHERE c.teacher_id = t.id) AS course_count
         FROM s_teacher t
         LEFT JOIN s_college co ON co.id = t.college_id
         LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
@@ -82,7 +84,8 @@
     <select id="findVOById" resultMap="TeacherVOInfo">
         SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
                t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
-               hc.id AS head_clazz_id, hc.name AS head_clazz_name
+               hc.id AS head_clazz_id, hc.name AS head_clazz_name,
+               (SELECT count(*) FROM s_course c WHERE c.teacher_id = t.id) AS course_count
         FROM s_teacher t
         LEFT JOIN s_college co ON co.id = t.college_id
         LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id

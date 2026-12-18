@@ -125,6 +125,7 @@
                             <th>所属学院</th>
                             <th>职称</th>
                             <th>学历</th>
+                            <th>授课课程</th>
                             <th>班主任班级</th>
                             <th>照片</th>
                             <th class="cell-actions">操作</th>
@@ -252,12 +253,23 @@
                 return '学院 #' + esc(collegeId);
             }
 
+            // 授课课程数：未返回显示 —，0 门用灰色弱化展示
+            function courseCountHtml(count) {
+                if (count === null || count === undefined || count === '') {
+                    return '<span class="text-muted">—</span>';
+                }
+                var value = Number(count);
+                if (isNaN(value)) return '<span class="text-muted">—</span>';
+                if (value === 0) return '<span class="text-muted">0</span>';
+                return esc(value);
+            }
+
             function renderSkeleton() {
                 body.innerHTML = App.skeletonRows(12, 5);
             }
 
             function emptyRow(title, desc) {
-                return '<tr class="is-empty"><td colspan="12"><div class="empty-state">' +
+                return '<tr class="is-empty"><td colspan="13"><div class="empty-state">' +
                     '<span class="empty-state-icon" aria-hidden="true">' + App.icon('teacher', 20) + '</span>' +
                     '<p class="empty-state-title">' + esc(title) + '</p>' +
                     '<p class="empty-state-desc">' + esc(desc) + '</p>' +
@@ -287,6 +299,7 @@
                         '<td>' + collegeNameOf(row.collegeId, row.collegeName) + '</td>' +
                         '<td>' + (row.title ? esc(row.title) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + (row.education ? esc(row.education) : '<span class="text-muted">—</span>') + '</td>' +
+                        '<td class="mono">' + courseCountHtml(row.courseCount) + '</td>' +
                         '<td>' + (row.headClazzName ? esc(row.headClazzName) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + avatarHtml(row.username, row.photo) + '</td>' +
                         '<td class="cell-actions"><div class="row-actions">' +
