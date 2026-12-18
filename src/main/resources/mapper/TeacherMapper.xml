@@ -111,4 +111,9 @@
     <update id="editPswdByTeacher" parameterType="Teacher">
         update  s_teacher set password = #{password} where id = #{id}
     </update>
+
+    <!-- 旧版新增/编辑教师前校验学院是否真实存在 -->
+    <select id="countCollegeById" resultType="int">
+        select count(*) from s_college where id = #{collegeId}
+    </select>
 </mapper>

@@ -2,6 +2,7 @@ package com.wdd.studentmanager.controller;
 
 import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.domain.Teacher;
+import com.wdd.studentmanager.mapper.TeacherMapper;
 import com.wdd.studentmanager.service.TeacherService;
 import com.wdd.studentmanager.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,8 +32,15 @@ import java.util.UUID;
 @RequestMapping("/teacher")
 public class TeacherController {
 
+    /** 职称字典，与 REST 层保持一致 */
+    private static final Set<String> TITLES = Set.of("助教", "讲师", "副教授", "教授");
+    /** 学历字典，与 REST 层保持一致 */
+    private static final Set<String> EDUCATIONS = Set.of("专科", "本科", "硕士", "博士");
+
     @Autowired
     private TeacherService teacherService;
+    @Autowired
+    private TeacherMapper teacherMapper;
     @Autowired
     private ClazzDetailCache clazzDetailCache;
 
@@ -136,9 +145,10 @@ public class TeacherController {
     public AjaxResult addTeacher(@RequestParam(value = "file", required = false) MultipartFile[] files, Teacher teacher) throws IOException {
 
         AjaxResult ajaxResult = new AjaxResult();
-        if(teacher.getCollegeId() <= 0){
+        String invalidMessage = validateTeacher(teacher);
+        if (invalidMessage != null) {
             ajaxResult.setSuccess(false);
-            ajaxResult.setMessage("请选择所属学院");
+            ajaxResult.setMessage(invalidMessage);
             return ajaxResult;
         }
         teacher.setSn(SnGenerateUtil.generateTeacherSn(teacher.getCollegeId()));
@@ -192,9 +202,10 @@ public class TeacherController {
     @ResponseBody
     public AjaxResult editTeacher(@RequestParam(value = "file", required = false) MultipartFile[] files,Teacher teacher){
         AjaxResult ajaxResult = new AjaxResult();
-        if(teacher.getCollegeId() <= 0){
+        String invalidMessage = validateTeacher(teacher);
+        if (invalidMessage != null) {
             ajaxResult.setSuccess(false);
-            ajaxResult.setMessage("请选择所属学院");
+            ajaxResult.setMessage(invalidMessage);
             return ajaxResult;
         }
 
@@ -248,5 +259,27 @@ public class TeacherController {
             ajaxResult.setMessage("修改失败");
         }
         return ajaxResult;
+    }
+
+    /**
+     * 新增/编辑教师的公共校验：学院必选且必须存在，职称与学历为空或属于字典。
+     *
+     * @param teacher 页面提交的教师信息
+     * @return 校验失败时的提示信息；校验通过返回 null
+     */
+    private String validateTeacher(Teacher teacher) {
+        if(teacher.getCollegeId() <= 0){
+            return "请选择所属学院";
+        }
+        if(teacherMapper.countCollegeById(teacher.getCollegeId()) == 0){
+            return "所属学院不存在";
+        }
+        if(!StringUtils.isEmpty(teacher.getTitle()) && !TITLES.contains(teacher.getTitle())){
+            return "职称不合法";
+        }
+        if(!StringUtils.isEmpty(teacher.getEducation()) && !EDUCATIONS.contains(teacher.getEducation())){
+            return "学历不合法";
+        }
+        return null;
     }
 }

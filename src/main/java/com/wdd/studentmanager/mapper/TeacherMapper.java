@@ -1,6 +1,7 @@
 package com.wdd.studentmanager.mapper;
 
 import com.wdd.studentmanager.domain.Teacher;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 import java.util.Map;
@@ -27,4 +28,9 @@ public interface TeacherMapper {
     Teacher findByTeacher(Teacher teacher);
 
     int editPswdByTeacher(Teacher teacher);
+
+    /**
+     * 统计学院是否存在，旧版新增/编辑教师时用于校验学院外键。
+     */
+    int countCollegeById(@Param("collegeId") int collegeId);
 }
