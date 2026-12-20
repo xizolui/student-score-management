@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wdd.studentmanager.mapper.ClazzApiMapper">
+
+    <!-- 列表与详情共用的字段：班级基础信息 + 学院名称 + 班主任姓名 + 学生人数 -->
+    <sql id="clazzColumns">
+        c.id,
+        c.name,
+        c.info,
+        c.college_id AS collegeId,
+        co.name AS collegeName,
+        c.head_teacher_id AS headTeacherId,
+        ht.username AS headTeacherName,
+        COUNT(DISTINCT s.id) AS studentCount
+    </sql>
+
+    <sql id="clazzJoins">
+        FROM s_clazz c
+        LEFT JOIN s_college co ON co.id = c.college_id
+        LEFT JOIN s_student s ON s.clazz_id = c.id
+        LEFT JOIN s_teacher ht ON c.head_teacher_id = ht.id
+    </sql>
+
+    <sql id="clazzGroupBy">
+        GROUP BY c.id, c.name, c.info, c.college_id, co.name, c.head_teacher_id, ht.username
+    </sql>
+
+    <sql id="pageWhere">
+        <where>
+            <if test="name != null and name != ''">
+                AND c.name LIKE CONCAT('%', #{name}, '%') ESCAPE '\\'
+            </if>
+            <if test="collegeId != null">
+                AND c.college_id = #{collegeId}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="com.wdd.studentmanager.api.clazz.vo.ClazzVO">
+        SELECT
+        <include refid="clazzColumns"/>
+        <include refid="clazzJoins"/>
+        <include refid="pageWhere"/>
+        <include refid="clazzGroupBy"/>
+        ORDER BY c.college_id ASC, c.id ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM s_clazz c
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="selectById" resultType="com.wdd.studentmanager.api.clazz.vo.ClazzVO">
+        SELECT
+        <include refid="clazzColumns"/>
+        <include refid="clazzJoins"/>
+        WHERE c.id = #{id}
+        <include refid="clazzGroupBy"/>
+    </select>
+
+    <select id="countByName" resultType="long">
+        SELECT COUNT(*)
+        FROM s_clazz c
+        WHERE c.name = #{name}
+        <if test="excludeId != null">
+            AND c.id != #{excludeId}
+        </if>
+    </select>
+
+    <select id="countStudents" resultType="long">
+        SELECT COUNT(*)
+        FROM s_student
+        WHERE clazz_id = #{clazzId}
+    </select>
+
+    <select id="countCollegeById" resultType="long">
+        SELECT COUNT(*)
+        FROM s_college
+        WHERE id = #{collegeId}
+    </select>
+
+    <select id="countTeacherInCollege" resultType="long">
+        SELECT COUNT(*)
+        FROM s_teacher
+        WHERE id = #{teacherId}
+          AND college_id = #{collegeId}
+    </select>
+
+    <select id="countByHeadTeacher" resultType="long">
+        SELECT COUNT(*)
+        FROM s_clazz
+        WHERE head_teacher_id = #{headTeacherId}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insertClazz" parameterType="com.wdd.studentmanager.api.clazz.vo.ClazzVO"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO s_clazz(name, info, college_id, head_teacher_id)
+        VALUES (#{name}, #{info}, #{collegeId}, #{headTeacherId})
+    </insert>
+
+    <update id="updateClazz">
+        UPDATE s_clazz
+        SET name = #{name},
+            info = #{info},
+            college_id = #{collegeId},
+            head_teacher_id = #{headTeacherId}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteClazz">
+        DELETE FROM s_clazz
+        WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteClazzBatch">
+        DELETE FROM s_clazz
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
+
+    <update id="clearHeadTeacher">
+        UPDATE s_clazz
+        SET head_teacher_id = NULL
+        WHERE id = #{clazzId}
+    </update>
+
+    <update id="updateHeadTeacher">
+        UPDATE s_clazz
+        SET head_teacher_id = #{headTeacherId}
+        WHERE id = #{clazzId}
+    </update>
+
+    <update id="moveStudents">
+        UPDATE s_student
+        SET clazz_id = #{targetId}
+        WHERE clazz_id = #{sourceId}
+    </update>
+
+</mapper>
