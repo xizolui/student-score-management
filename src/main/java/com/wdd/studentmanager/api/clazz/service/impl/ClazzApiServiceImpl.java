@@ -68,16 +68,17 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     public ClazzVO create(ClazzRequest request) {
         String name = request.getName().trim();
         String info = normalizeInfo(request.getInfo());
+        Integer headTeacherId = normalizeHeadTeacherId(request.getHeadTeacherId());
         ensureNameAvailable(name, null);
         ensureCollegeExists(request.getCollegeId());
-        ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
-        ensureHeadTeacherAvailable(request.getHeadTeacherId(), null);
+        ensureHeadTeacherInCollege(headTeacherId, request.getCollegeId());
+        ensureHeadTeacherAvailable(headTeacherId, null);
 
         ClazzVO clazz = new ClazzVO();
         clazz.setName(name);
         clazz.setInfo(info);
         clazz.setCollegeId(request.getCollegeId());
-        clazz.setHeadTeacherId(request.getHeadTeacherId());
+        clazz.setHeadTeacherId(headTeacherId);
         try {
             clazzApiMapper.insertClazz(clazz);
         } catch (DuplicateKeyException ex) {
@@ -91,13 +92,14 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         requireClazz(id, "班级不存在");
 
         String name = request.getName().trim();
+        Integer headTeacherId = normalizeHeadTeacherId(request.getHeadTeacherId());
         ensureNameAvailable(name, id);
         ensureCollegeExists(request.getCollegeId());
-        ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
-        ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
+        ensureHeadTeacherInCollege(headTeacherId, request.getCollegeId());
+        ensureHeadTeacherAvailable(headTeacherId, id);
 
         try {
-            clazzApiMapper.updateClazz(id, name, normalizeInfo(request.getInfo()), request.getCollegeId(), request.getHeadTeacherId());
+            clazzApiMapper.updateClazz(id, name, normalizeInfo(request.getInfo()), request.getCollegeId(), headTeacherId);
         } catch (DuplicateKeyException ex) {
             throw duplicateConflict(ex);
         }
@@ -245,6 +247,16 @@ public class ClazzApiServiceImpl implements ClazzApiService {
      */
     private String normalizeInfo(String info) {
         return info == null ? null : info.trim();
+    }
+
+    /**
+     * 班主任 ID 归一：null、0 与负数都表示"未指定班主任"。
+     *
+     * <p>旧版页面下拉框用 0 表示未指定，若 REST 接口把 0 当成教师 id 校验，
+     * 会返回"班主任必须与班级属于同一学院"这种误导性错误，因此这里统一归一成 null。</p>
+     */
+    private Integer normalizeHeadTeacherId(Integer headTeacherId) {
+        return headTeacherId == null || headTeacherId <= 0 ? null : headTeacherId;
     }
 
     private void ensureNameAvailable(String name, Integer excludeId) {
