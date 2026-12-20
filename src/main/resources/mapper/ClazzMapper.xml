@@ -19,7 +19,7 @@
         LEFT JOIN s_college co ON co.id = c.college_id
         LEFT JOIN s_teacher ht ON ht.id = c.head_teacher_id
         <where>
-            <if test="name!=null"> and c.name LIKE concat("%",#{name},"%") </if>
+            <if test="name!=null"> and c.name LIKE concat("%",#{name},"%") ESCAPE '\\' </if>
         </where>
         order by c.college_id, c.id
         limit #{startIndex},#{pagesize}
@@ -28,7 +28,7 @@
     <select id="queryCount" resultType="int" >
         select count(*) from s_clazz c
         <where>
-            <if test="name!=null"> and c.name LIKE concat("%",#{name},"%") </if>
+            <if test="name!=null"> and c.name LIKE concat("%",#{name},"%") ESCAPE '\\' </if>
         </where>
     </select>
 

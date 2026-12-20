@@ -33,12 +33,26 @@ public class ClazzServiceImpl implements ClazzService {
 
         Integer startIndex = pageBean.getStartIndex();
         paramMap.put("startIndex",startIndex);
+        // 名称模糊查询按字面匹配：转义 LIKE 通配符，配合 XML 的 ESCAPE 使用
+        Object name = paramMap.get("name");
+        if (name instanceof String) {
+            paramMap.put("name", escapeLike((String) name));
+        }
         List<Clazz> datas = clazzMapper.queryList(paramMap);
         pageBean.setDatas(datas);
 
         Integer totalsize = clazzMapper.queryCount(paramMap);
         pageBean.setTotalsize(totalsize);
         return pageBean;
+    }
+
+    /**
+     * 转义 LIKE 通配符，保证用户输入按字面匹配（与 REST 班级接口保持一致）。
+     */
+    private String escapeLike(String keyword) {
+        return keyword.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     @Override
