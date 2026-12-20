@@ -519,6 +519,71 @@ class ClazzApiTests {
         }
     }
 
+    @Test
+    @DisplayName("班主任 ID 传 0 或负数时按未指定处理")
+    void nonPositiveHeadTeacherMeansUnassigned() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String name = "空班主任班" + suffix();
+
+        MvcResult created = mockMvc.perform(post("/api/classes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(clazzBody(name, 1, 0)))
+                        .session(admin))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.headTeacherId").value(nullValue()))
+                .andReturn();
+        int id = dataId(created);
+
+        mockMvc.perform(put("/api/classes/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(clazzBody(name, 1, -1)))
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headTeacherId").value(nullValue()));
+
+        mockMvc.perform(delete("/api/classes/" + id).session(admin))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("旧版班级列表搜索按字面匹配，LIKE 通配符被转义")
+    void legacySearchEscapesLikeWildcards() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String name = "Like_100%Check" + suffix();
+        int id = createClazz(admin, name, 1, null);
+        try {
+            // 含下划线、百分号的名称应能被原样搜到；未转义时 % 会匹配全部班级
+            mockMvc.perform(post("/clazz/getClazzList")
+                            .param("page", "1")
+                            .param("rows", "10")
+                            .param("clazzName", name)
+                            .session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(1))
+                    .andExpect(jsonPath("$.rows[0].name").value(name));
+
+            // 只输入 % 时按字面匹配，只有名称里真的含 % 的班级命中
+            mockMvc.perform(post("/clazz/getClazzList")
+                            .param("page", "1")
+                            .param("rows", "10")
+                            .param("clazzName", "%")
+                            .session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(1));
+
+            // 只输入 _ 时同样按字面匹配
+            mockMvc.perform(post("/clazz/getClazzList")
+                            .param("page", "1")
+                            .param("rows", "10")
+                            .param("clazzName", "_")
+                            .session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(1));
+        } finally {
+            mockMvc.perform(delete("/api/classes/" + id).session(admin)).andExpect(status().isNoContent());
+        }
+    }
+
     private String fetchPage(MockHttpSession session, int collegeId) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/classes")
                         .param("page", "1")
